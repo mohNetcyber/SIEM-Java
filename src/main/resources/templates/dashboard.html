@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SIEM Dashboard</title>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Stylesheets -->
+<link rel="stylesheet" th:href="@{/css/style.css}">
+<link rel="stylesheet" th:href="@{/css/dashboard.css}">
+
+<!-- Include fragment styles -->
+<th:block th:replace="~{fragments/sidebar :: sidebar-styles}" />
+<th:block th:replace="~{fragments/footer :: footer-styles}" />
+</head>
+<body data-theme="light">
+
+<div class="app">
+
+  <!-- SIDEBAR FRAGMENT -->
+  <th:block th:replace="~{fragments/sidebar :: sidebar('dashboard')}" />
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- HEADER FRAGMENT -->
+    <th:block th:replace="~{fragments/header :: header}" />
+
+    <!-- CONTENT -->
+    <main class="content">
+
+      <!-- KPI ROW -->
+      <section class="kpi-row" aria-label="Key Performance Indicators">
+        <div class="card kpi">
+          <div class="label">Total Logs</div>
+          <div class="value" id="kpi-logs" th:text="${totalLogs}">0</div>
+          <div class="meta" th:text="${totalLogs24h}">24h ▲ 0%</div>
+        </div>
+
+        <div class="card kpi">
+          <div class="label">Alertes Actives</div>
+          <div class="value" id="kpi-alerts" th:text="${activeAlerts}">0</div>
+          <div class="meta">Nouvelles aujourd'hui</div>
+        </div>
+
+        <div class="card kpi">
+          <div class="label">Incidents Critiques</div>
+          <div class="value" id="kpi-critical" th:text="${criticalIncidents}">0</div>
+          <div class="meta">Priorité haute</div>
+        </div>
+
+        <div class="card kpi">
+          <div class="label">Top IP Suspectes</div>
+          <div class="value" id="kpi-topip" th:text="${suspectIpCount}">0</div>
+          <div class="meta">IPs bloquées: <span id="blockedIps" th:text="${blockedIps}">0</span></div>
+        </div>
+      </section>
+
+
+      <!-- GRAPH + TABLES -->
+      <section class="row" aria-label="Main Dashboard Content">
+
+        <!-- LEFT: make a two-column layout so chart and small cards sit on the same row -->
+        <div class="left-grid">
+          <!-- Main hourly chart (left) -->
+          <div class="chart-wrap card chart-large">
+            <div class="chart-top">
+              <div>
+                <div class="title">Logs reçus par heure</div>
+                <div class="subtitle" id="chartSubtitle">Dernier jour (24h)</div>
+                
+                <div class="controls">
+                  <label class="small muted" for="rangeSelect">Range:</label>
+                  <select id="rangeSelect">
+                    <option value="24">24h</option>
+                    <option value="48">48h</option>
+                    <option value="168">7 jours</option>
+                  </select>
+                  <button class="pill" id="resetFilters">Reset</button>
+                </div>
+              </div>
+            </div>
+
+            <canvas id="chartHour"></canvas>
+
+            <!-- Thymeleaf dataset -->
+            <script th:inline="javascript">
+              const hourLabels = /*[[${hourLabels}]]*/ [];
+              const hourData = /*[[${hourData}]]*/ [];
+            </script>
+          </div>
+
+          <!-- Right column: stack the three small cards vertically so they align with the chart -->
+          <div class="right-cards">
+            <!-- DISTRIBUTION TYPE -->
+            <div class="card chart-wrap small-card chart-distribution">
+              <div class="title">Distribution par type</div>
+              <div class="chart-container" style="position: relative; height: 160px;">
+                <canvas id="chartType"></canvas>
+              </div>
+
+              <script th:inline="javascript">
+                const typeLabels = /*[[${typeLabels}]]*/ [];
+                const typeCounts = /*[[${typeCounts}]]*/ [];
+              </script>
+            </div>
+
+            <!-- TOP IP -->
+            <div class="card chart-wrap small-card">
+              <div class="title" style="font-size:14px">Top IPs attaquantes</div>
+              <div class="table-wrap">
+                <table style="font-size:13px">
+                  <thead>
+                    <tr><th>IP</th><th>Count</th></tr>
+                  </thead>
+                  <tbody id="topIpBody">
+                    <tr th:each="ip : ${topIps}">
+                      <td th:text="${ip.address}">-</td>
+                      <td th:text="${ip.count}">0</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+
+            <!-- SEVERITY OVERVIEW -->
+            <div class="card chart-wrap small-card">
+              <div class="title">Severity Overview</div>
+
+              <div style="margin-top:10px">
+                <div class="flex-between">
+                  <span>Critical</span>
+                  <span id="pctCrit" th:text="${pctCrit} + '%'">0%</span>
+                </div>
+                <div class="prog"><i id="barCrit" th:style="'width:' + ${pctCrit} + '%'"></i></div>
+                
+                <div class="flex-between">
+                  <span>High</span>
+                  <span id="pctHigh" th:text="${pctHigh} + '%'">0%</span>
+                </div>
+                <div class="prog"><i id="barHigh" th:style="'width:' + ${pctHigh} + '%'"></i></div>
+
+                <div class="flex-between">
+                  <span>Medium</span>
+                  <span id="pctMed" th:text="${pctMed} + '%'">0%</span>
+                </div>
+                <div class="prog"><i id="barMed" th:style="'width:' + ${pctMed} + '%'"></i></div>
+
+                <div class="flex-between">
+                  <span>Low</span>
+                  <span id="pctLow" th:text="${pctLow} + '%'">0%</span>
+                </div>
+                <div class="prog"><i id="barLow" th:style="'width:' + ${pctLow} + '%'"></i></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+
+        <!-- RIGHT -->
+        <aside>
+
+          <!-- FILTER SECTION -->
+          <div class="card" style="margin-bottom:12px;min-width:260px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div class="title">Filtrer / Rechercher</div>
+                <div class="subtitle">Par IP, Device, Date</div>
+              </div>
+              <button class="pill" id="exportCsv">Export CSV</button>
+            </div>
+
+            <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+              <input id="searchIp" placeholder="Search IP..." aria-label="Filter by IP" />
+              <input id="searchDevice" placeholder="Search Device..." aria-label="Filter by Device" />
+              <div style="display:flex;gap:8px">
+                <input type="date" id="fromDate" style="flex:1" aria-label="From date" />
+                <input type="date" id="toDate" style="flex:1" aria-label="To date" />
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <select id="severityFilter" aria-label="Filter by severity">
+                  <option value="">All Severities</option>
+                  <option value="Critical">Critical</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+                <button class="pill" id="applyFilters">Apply</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- RECENT ALERTS -->
+          <div class="card" style="margin-bottom:12px">
+            <div class="title">Alertes Récentes</div>
+            <table>
+              <thead>
+                <tr><th>Time</th><th>Type</th><th>IP</th><th>Level</th></tr>
+              </thead>
+              <tbody id="alertsBody">
+                <tr th:each="a : ${recentAlerts}">
+                  <td th:text="${a.time}">-</td>
+                  <td th:text="${a.type}">-</td>
+                  <td th:text="${a.sourceIp}">-</td>
+                  <td th:text="${a.severity}">-</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+
+          <!-- DEVICES -->
+          <div class="card">
+            <div class="title">Devices</div>
+            <table>
+              <thead>
+                <tr><th>Device</th><th>Status</th><th>Last</th></tr>
+              </thead>
+              <tbody id="devicesBody">
+                <tr th:each="d : ${devices}">
+                  <td th:text="${d.name}">-</td>
+                  <td>
+                    <span class="status-badge" th:classappend="${d.status == 'Online' ? 'online' : 'offline'}" th:text="${d.status}">-</span>
+                  </td>
+                  <td th:text="${d.lastSeen}">-</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </aside>
+
+      </section>
+
+
+      <!-- TABLE LOGS -->
+      <section class="logs-card" aria-label="All logs">
+        <div class="table-header">
+          <div>
+            <div class="title">Tous les logs</div>
+            <div class="subtitle">Table interactive — tri, pagination et drilldown</div>
+          </div>
+          <div class="controls">
+            <span class="realtime-indicator">Live</span>
+            <label class="small muted" for="pageSize">Rows:</label>
+            <select id="pageSize">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select>
+            <button class="pill" id="refreshLogs">
+              <span id="refreshText">Refresh</span>
+              <span id="refreshSpinner" class="spinner" style="display:none"></span>
+            </button>
+          </div>
+        </div>
+        
+        <div style="margin-top:12px;overflow:auto;max-height:360px">
+          <table id="logsTable">
+            <thead>
+              <tr>
+                <th data-key="time" class="sortable" data-sort="none">Time <span class="sort-icon">▲▼</span></th>
+                <th data-key="src" class="sortable" data-sort="none">Source IP <span class="sort-icon">▲▼</span></th>
+                <th data-key="dst" class="sortable" data-sort="none">Dest IP <span class="sort-icon">▲▼</span></th>
+                <th data-key="port" class="sortable" data-sort="none">Port <span class="sort-icon">▲▼</span></th>
+                <th data-key="action">Action</th>
+                <th data-key="sev" class="sortable" data-sort="none">Severity <span class="sort-icon">▲▼</span></th>
+              </tr>
+            </thead>
+
+            <tbody id="realTimeLogs">
+              <!-- Initial logs from Thymeleaf -->
+              <tr th:each="log : ${logs}">
+                <td class="time-cell" th:text="${log.time != null ? #temporals.format(log.time, 'HH:mm:ss') : '-'}">-</td>
+                <td class="ip-cell" th:text="${log.srcIP != null ? log.srcIP : '-'}">-</td>
+                <td class="ip-cell" th:text="${log.dstIP != null ? log.dstIP : '-'}">-</td>
+                <td class="port-cell" th:text="${log.port != null ? log.port : '-'}">-</td>
+                <td><span class="action-badge" th:text="${log.action != null ? log.action : '-'}">-</span></td>
+                <td>
+                  <span class="sev" 
+                        th:classappend="${'sev-' + (log.severity != null ? log.severity.toLowerCase() : 'low')}"
+                        th:text="${log.severity != null ? log.severity : '-'}">-</span>
+                </td>
+              </tr>
+              <!-- If no logs, show empty message -->
+              <tr th:if="${logs == null || #lists.isEmpty(logs)}" class="empty-row">
+                <td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">
+                  No logs available. Waiting for data...
+                </td>
+              </tr>
+            </tbody>
+
+          </table>
+        </div>
+        
+        <!-- Pagination -->
+        <div class="pagination" id="pagination">
+          <button class="pill" id="prevPage" disabled>← Prev</button>
+          <span id="pageInfo">Page 1</span>
+          <button class="pill" id="nextPage">Next →</button>
+        </div>
+      </section>
+
+      <!-- PERFORMANCE METRICS SECTION -->
+      <section class="performance-section" aria-label="Performance Metrics">
+        <div class="card">
+          <div class="chart-top">
+            <div>
+              <div class="title">📊 Performance - Traitement des Logs</div>
+              <div class="subtitle">Métriques de performance en temps réel</div>
+            </div>
+            <div class="controls">
+              <label class="small muted" for="perfRangeSelect">Période:</label>
+              <select id="perfRangeSelect">
+                <option value="15">15 min</option>
+                <option value="30" selected>30 min</option>
+                <option value="60">60 min</option>
+              </select>
+              <button class="pill" id="refreshPerf">🔄 Actualiser</button>
+            </div>
+          </div>
+
+          <!-- KPI Performance Row -->
+          <div class="perf-kpi-row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0;">
+            <div class="perf-kpi">
+              <div class="perf-label">Logs traités</div>
+              <div class="perf-value" id="perf-total">0</div>
+            </div>
+            <div class="perf-kpi">
+              <div class="perf-label">Logs/seconde</div>
+              <div class="perf-value" id="perf-throughput">0</div>
+            </div>
+            <div class="perf-kpi">
+              <div class="perf-label">Temps moyen (ms)</div>
+              <div class="perf-value" id="perf-avg-time">0</div>
+            </div>
+            <div class="perf-kpi">
+              <div class="perf-label">Taux d'erreur</div>
+              <div class="perf-value" id="perf-error-rate">0%</div>
+            </div>
+          </div>
+
+          <!-- Performance Charts Grid -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <!-- Throughput Chart -->
+            <div class="chart-container" style="height:250px;">
+              <div class="chart-title" style="font-size:13px;margin-bottom:8px;">Débit (logs/minute)</div>
+              <canvas id="chartThroughput"></canvas>
+            </div>
+            <!-- Processing Time Chart -->
+            <div class="chart-container" style="height:250px;">
+              <div class="chart-title" style="font-size:13px;margin-bottom:8px;">Temps de traitement (ms)</div>
+              <canvas id="chartProcessingTime"></canvas>
+            </div>
+          </div>
+
+          <!-- Percentiles -->
+          <div style="margin-top:16px;padding:12px;background:var(--bg);border-radius:8px;">
+            <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Percentiles de temps de traitement</div>
+            <div style="display:flex;gap:24px;">
+              <div><span class="muted">P50:</span> <strong id="perf-p50">0</strong> ms</div>
+              <div><span class="muted">P95:</span> <strong id="perf-p95">0</strong> ms</div>
+              <div><span class="muted">P99:</span> <strong id="perf-p99">0</strong> ms</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pass initial logs data to JavaScript -->
+      <script th:inline="javascript">
+        const initialLogs = /*[[${logs}]]*/ [];
+      </script>
+
+    </main>
+
+  </div>
+
+</div>
+
+<!-- WebSocket libraries -->
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+<script th:src="@{/js/dashboard.js}"></script>
+
+</body>
+</html>

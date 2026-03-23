@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+</head>
+<body>
+
+<!-- HEADER FRAGMENT -->
+<header th:fragment="header" class="topbar">
+  <div class="top-left">
+    <div style="display:flex;align-items:center;gap:12px">
+      <img th:src="@{/img/logo.png}" alt="SIEM PRO" style="height:32px" onerror="this.style.display='none'">
+      <div style="display:flex;flex-direction:column">
+        <div style="color:white;font-weight:700;font-size:16px">SIEM PRO</div>
+        <div style="color:rgba(255,255,255,0.6);font-size:11px">Enterprise Security</div>
+      </div>
+    </div>
+
+    <div style="width:20px"></div>
+
+    <!-- Global Search -->
+    <div class="searchbar">
+      <span style="opacity:.85">🔎</span>
+      <input placeholder="Search logs, alerts, devices..." id="globalSearchHeader" aria-label="Global search" />
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <!-- Notifications -->
+    <div class="notification-bell" id="notificationBell" style="position:relative;cursor:pointer">
+      <span style="font-size:20px">🔔</span>
+      <span class="notification-badge" id="notificationCount" 
+            th:text="${activeAlerts != null ? activeAlerts : '0'}"
+            style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:white;font-size:10px;padding:2px 6px;border-radius:10px;font-weight:700">0</span>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions" style="display:flex;gap:8px;margin-left:12px">
+      <a th:href="@{/devices}" class="pill" style="text-decoration:none;font-size:12px" title="Add Device">➕ Device</a>
+    </div>
+
+    <!-- Role Badge -->
+    <div class="role-badge" 
+         th:text="${userRole != null ? userRole : 'USER'}" 
+         th:classappend="${userRole == 'ADMIN' ? ' admin-role' : (userRole == 'ANALYST' ? ' analyst-role' : '')}">
+      USER
+    </div>
+
+    <!-- Logout -->
+    <form th:action="@{/logout}" method="post" style="margin-left:10px">
+      <button type="submit" class="pill" title="Logout">🚪 Déconnexion</button>
+    </form>
+
+    <!-- User Info -->
+    <div style="display:flex;gap:8px;align-items:center;margin-left:8px">
+      <div class="user-avatar" style="width:32px;height:32px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:14px"
+           th:text="${username != null ? username.substring(0,1).toUpperCase() : 'U'}">U</div>
+      <div style="text-align:right">
+        <div style="font-weight:600;color:white;font-size:13px" th:text="${username != null ? username : 'User'}">User</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.6)" th:text="${userRole != null ? userRole : 'USER'}">USER</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- HEADER STYLES -->
+<style th:fragment="header-styles">
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 24px;
+    background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .top-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .searchbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.1);
+    padding: 8px 16px;
+    border-radius: 8px;
+    min-width: 280px;
+  }
+  .searchbar input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: white;
+    width: 100%;
+    font-size: 14px;
+  }
+  .searchbar input::placeholder {
+    color: rgba(255,255,255,0.5);
+  }
+  .role-badge {
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    background: rgba(255,255,255,0.15);
+    color: white;
+  }
+  .role-badge.admin-role {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+  }
+  .role-badge.analyst-role {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+  }
+  .notification-bell:hover {
+    transform: scale(1.1);
+    transition: transform 0.2s;
+  }
+  .pill {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    background: rgba(255,255,255,0.15);
+    color: white;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .pill:hover {
+    background: rgba(255,255,255,0.25);
+  }
+</style>
+
+</body>
+</html>

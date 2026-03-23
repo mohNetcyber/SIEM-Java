@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SIEM PRO — Alertes</title>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/alerts.css}">
+    
+    <!-- Include fragment styles -->
+    <th:block th:replace="~{fragments/sidebar :: sidebar-styles}" />
+    <th:block th:replace="~{fragments/header :: header-styles}" />
+    <th:block th:replace="~{fragments/footer :: footer-styles}" />
+    
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+</head>
+<body data-theme="light">
+
+<div class="app">
+    <!-- SIDEBAR FRAGMENT -->
+    <th:block th:replace="~{fragments/sidebar :: sidebar('alerts')}" />
+
+    <!-- MAIN -->
+    <div class="main">
+        <!-- HEADER FRAGMENT -->
+        <th:block th:replace="~{fragments/header :: header}" />
+
+        <main class="content" id="contentArea">
+            <!-- Summary Cards -->
+            <section class="kpi-row" aria-label="Alert Summary">
+                <div class="card kpi">
+                    <div class="label">Alertes Actives</div>
+                    <div class="value" id="activeAlerts" th:text="${activeAlerts}">0</div>
+                    <div class="meta">Nécessitent attention</div>
+                </div>
+
+                <div class="card kpi">
+                    <div class="label">Critiques</div>
+                    <div class="value" id="criticalAlerts" th:text="${criticalAlerts}">0</div>
+                    <div class="meta">Priorité haute</div>
+                </div>
+
+                <div class="card kpi">
+                    <div class="label">Moyenne Temps Résolution</div>
+                    <div class="value" id="avgResolution" th:text="${avgResolutionTime}">-</div>
+                    <div class="meta">Dernières 24h</div>
+                </div>
+
+                <div class="card kpi">
+                    <div class="label">Assignées à Moi</div>
+                    <div class="value" id="myAlerts" th:text="${myAlerts}">0</div>
+                    <div class="meta">En attente</div>
+                </div>
+            </section>
+
+            <!-- Filters -->
+            <section class="card" style="margin-top: 16px;">
+                <div class="table-header">
+                    <div>
+                        <div class="title">Filtres Avancés</div>
+                        <div class="subtitle">Affinez les résultats selon vos besoins</div>
+                    </div>
+                    <div class="controls">
+                        <button class="pill" id="generateAlerts" sec:authorize="hasAuthority('ADMIN')">⚡ Générer Alertes</button>
+                        <button class="pill" id="exportAlerts">Exporter CSV</button>
+                        <button class="pill" id="createAlert" sec:authorize="hasAuthority('ADMIN')">+ Nouvelle Alerte</button>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                    <select id="severityFilter">
+                        <option value="">Toutes sévérités</option>
+                        <option th:each="sev : ${severities}" th:value="${sev}" th:text="${sev}"></option>
+                    </select>
+
+                    <select id="statusFilter">
+                        <option value="">Tous statuts</option>
+                        <option th:each="st : ${statuses}" th:value="${st}" th:text="${st}"></option>
+                    </select>
+
+                    <select id="typeFilter">
+                        <option value="">Tous types</option>
+                        <option th:each="t : ${types}" th:value="${t}" th:text="${t}"></option>
+                    </select>
+
+                    <div style="display: flex; gap: 8px;">
+                        <button class="pill" id="applyFilters">Appliquer</button>
+                        <button class="pill" id="resetFilters">Réinitialiser</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Alerts Table -->
+            <section class="logs-card">
+                <div class="table-header">
+                    <div>
+                        <div class="title">Alertes Détectées</div>
+                        <div class="subtitle">Total: <span th:text="${totalAlerts}">0</span> alertes — Cliquez pour voir les détails</div>
+                    </div>
+                    <div class="controls">
+                        <label class="small muted">Afficher:</label>
+                        <select id="pageSize">
+                            <option value="10">10</option>
+                            <option value="25" selected>25</option>
+                            <option value="50">50</option>
+                        </select>
+                        <button class="pill" id="refreshAlerts">🔄 Rafraîchir</button>
+                    </div>
+                </div>
+
+                <div style="margin-top: 12px; overflow: auto; max-height: 500px;">
+                    <table id="alertsTable">
+                        <thead>
+                            <tr>
+                                <th data-key="time" class="sortable">Heure <span class="sort-icon">▲▼</span></th>
+                                <th data-key="type" class="sortable">Type <span class="sort-icon">▲▼</span></th>
+                                <th data-key="severity" class="sortable">Sévérité <span class="sort-icon">▲▼</span></th>
+                                <th data-key="source" class="sortable">Source <span class="sort-icon">▲▼</span></th>
+                                <th data-key="description">Description</th>
+                                <th data-key="status" class="sortable">Statut <span class="sort-icon">▲▼</span></th>
+                                <th data-key="assigned" class="sortable">Assigné à <span class="sort-icon">▲▼</span></th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="alertsBody">
+                            <!-- Initial alerts from Thymeleaf -->
+                            <tr th:each="alert : ${alerts}">
+                                <td th:text="${alert.time != null ? #temporals.format(alert.time, 'dd/MM HH:mm:ss') : '-'}">-</td>
+                                <td th:text="${alert.type != null ? alert.type : '-'}">-</td>
+                                <td>
+                                    <span class="badge" 
+                                          th:classappend="${alert.severity == 'High' || alert.severity == 'HIGH' ? 'badge-danger' : (alert.severity == 'Medium' || alert.severity == 'MEDIUM' ? 'badge-warning' : 'badge-success')}"
+                                          th:text="${alert.severity != null ? alert.severity : '-'}">-</span>
+                                </td>
+                                <td th:text="${alert.sourceIp != null ? alert.sourceIp : '-'}">-</td>
+                                <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis;" 
+                                    th:text="${alert.description != null ? alert.description : '-'}">-</td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${alert.status == 'Active' ? 'badge-danger' : (alert.status == 'Investigating' ? 'badge-warning' : 'badge-success')}"
+                                          th:text="${alert.status != null ? alert.status : '-'}">-</span>
+                                </td>
+                                <td th:text="${alert.assignedTo != null ? alert.assignedTo : 'Non assigné'}">-</td>
+                                <td>
+                                    <button class="pill small view-alert" th:data-id="${alert.id}">Voir</button>
+                                    <button class="pill small assign-alert" th:data-id="${alert.id}" sec:authorize="hasAuthority('ADMIN')">Assigner</button>
+                                </td>
+                            </tr>
+                            <!-- If no alerts, show empty message -->
+                            <tr th:if="${alerts == null || #lists.isEmpty(alerts)}" class="empty-row">
+                                <td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">
+                                    Aucune alerte détectée. Le système surveille activement les logs...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination" id="pagination">
+                    <button class="pill" id="prevPage" disabled>← Précédent</button>
+                    <span id="pageInfo">Page 1</span>
+                    <button class="pill" id="nextPage">Suivant →</button>
+                </div>
+            </section>
+
+            <!-- Alert Details Panel (hidden by default) -->
+            <div id="alertDetailsPanel" class="card" style="margin-top: 16px; display: none;">
+                <div class="table-header">
+                    <div>
+                        <div class="title">Détails de l'Alerte</div>
+                        <div class="subtitle" id="alertDetailsTitle"></div>
+                    </div>
+                    <button class="pill" id="closeDetails">Fermer</button>
+                </div>
+                
+                <div id="alertDetailsContent" style="margin-top: 16px; padding: 16px; background: var(--glass); border-radius: 8px;">
+                    <!-- Details will be loaded here -->
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Pass initial data to JavaScript -->
+<script th:inline="javascript">
+    const initialAlerts = /*[[${alerts}]]*/ [];
+    const currentUser = /*[[${username}]]*/ 'Hajar';
+    const userRole = /*[[${userRole}]]*/ 'ANALYST';
+    const isAdmin = /*[[${isAdmin}]]*/ false;
+</script>
+
+<!-- JavaScript -->
+<script th:src="@{/js/main.js}"></script>
+<script th:src="@{/js/alerts.js}"></script>
+
+</body>
+</html>

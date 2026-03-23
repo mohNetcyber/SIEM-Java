@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SIEM PRO — Logs</title>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/logs.css}">
+    
+    <!-- Include fragment styles -->
+    <th:block th:replace="~{fragments/sidebar :: sidebar-styles}" />
+    <th:block th:replace="~{fragments/header :: header-styles}" />
+    <th:block th:replace="~{fragments/footer :: footer-styles}" />
+    
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+</head>
+<body data-theme="light">
+
+<div class="app">
+    <!-- SIDEBAR FRAGMENT -->
+    <th:block th:replace="~{fragments/sidebar :: sidebar('logs')}" />
+
+    <!-- MAIN -->
+    <div class="main">
+        <!-- HEADER FRAGMENT -->
+        <th:block th:replace="~{fragments/header :: header}" />
+
+        <main class="content" id="contentArea">
+            <!-- Stats Overview -->
+            <section class="kpi-row" aria-label="Statistiques Logs">
+                <div class="card kpi">
+                    <div class="label">Total Logs</div>
+                    <div class="value" id="totalLogs">10,458</div>
+                    <div class="meta" id="logsGrowth">+342 aujourd'hui</div>
+                </div>
+
+                <div class="card kpi">
+                    <div class="label">Logs Bloques</div>
+                    <div class="value" id="blockedLogs">1,245</div>
+                    <div class="meta">12% du total</div>
+                </div>
+
+                <div class="card kpi">
+                    <div class="label">IPs Uniques</div>
+                    <div class="value" id="uniqueIps">487</div>
+                    <div class="meta">42 nouvelles cette semaine</div>
+                </div>
+
+                <div class="card kpi">
+                    <div class="label">Taux d'Alertes</div>
+                    <div class="value" id="alertRate">3.2%</div>
+                    <div class="meta">▼ 0.5% depuis hier</div>
+                </div>
+            </section>
+
+            <!-- Advanced Filters -->
+            <section class="card" style="margin-top: 16px;">
+                <div class="table-header">
+                    <div>
+                        <div class="title">Filtres Avancés</div>
+                        <div class="subtitle">Affinez votre recherche avec plusieurs critères</div>
+                    </div>
+                    <div class="controls">
+                        <button class="pill" id="saveFilter">💾 Sauvegarder</button>
+                        <button class="pill" id="clearFilters">🗑️ Tout effacer</button>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                    <div>
+                        <label class="small muted" style="display: block; margin-bottom: 4px;">IP Source</label>
+                        <input type="text" id="filterSrcIp" placeholder="Ex: 192.168.1.*">
+                    </div>
+
+                    <div>
+                        <label class="small muted" style="display: block; margin-bottom: 4px;">IP Destination</label>
+                        <input type="text" id="filterDstIp" placeholder="Ex: 10.0.0.*">
+                    </div>
+
+                    <div>
+                        <label class="small muted" style="display: block; margin-bottom: 4px;">Port</label>
+                        <input type="text" id="filterPort" placeholder="Ex: 22,80,443">
+                    </div>
+
+                    <div>
+                        <label class="small muted" style="display: block; margin-bottom: 4px;">Action</label>
+                        <select id="filterAction">
+                            <option value="">Toutes</option>
+                            <option value="ALLOW">ALLOW</option>
+                            <option value="DENY">DENY</option>
+                            <option value="DROP">DROP</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="small muted" style="display: block; margin-bottom: 4px;">Sévérité</label>
+                        <select id="filterSeverity">
+                            <option value="">Toutes</option>
+                            <option value="High">Haute</option>
+                            <option value="Medium">Moyenne</option>
+                            <option value="Low">Basse</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="small muted" style="display: block; margin-bottom: 4px;">Périphérique</label>
+                        <input type="text" id="filterDevice" placeholder="Nom du device">
+                    </div>
+
+                    <div>
+                        <label class="small muted" style="display: block; margin-bottom: 4px;">Date de début</label>
+                        <input type="datetime-local" id="filterStartDate">
+                    </div>
+
+                    <div>
+                        <label class="small muted" style="display: block; margin-bottom: 4px;">Date de fin</label>
+                        <input type="datetime-local" id="filterEndDate">
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px; display: flex; gap: 8px; align-items: center;">
+                    <button class="pill" id="applyLogFilters">🔍 Appliquer les filtres</button>
+                    <button class="pill" id="exportFilteredLogs">📥 Exporter résultats</button>
+                    <div style="flex: 1;"></div>
+                    <label style="display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" id="autoRefresh" checked>
+                        <span class="small muted">Rafraîchissement auto (10s)</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Quick Filters -->
+            <section class="card" style="margin-top: 16px;">
+                <div class="title">Filtres Rapides</div>
+                <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;">
+                    <button class="pill quick-filter" data-filter="high">🔴 Alertes Hautes</button>
+                    <button class="pill quick-filter" data-filter="ssh">🔐 Tentatives SSH</button>
+                    <button class="pill quick-filter" data-filter="blocked">🚫 IPs Bloquées</button>
+                    <button class="pill quick-filter" data-filter="today">📅 Aujourd'hui</button>
+                    <button class="pill quick-filter" data-filter="week">📆 Cette semaine</button>
+                    <button class="pill quick-filter" data-filter="external">🌐 IPs Externes</button>
+                    <button class="pill quick-filter" data-filter="internal">🏢 IPs Internes</button>
+                    <button class="pill quick-filter" data-filter="portscan">🔍 Scan de Ports</button>
+                </div>
+            </section>
+
+            <!-- Logs Table -->
+            <section class="logs-card">
+                <div class="table-header">
+                    <div>
+                        <div class="title">Journaux de Sécurité</div>
+                        <div class="subtitle" id="resultsCount">Chargement des logs...</div>
+                    </div>
+                    <div class="controls">
+                        <label class="small muted">Afficher:</label>
+                        <select id="pageSize">
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                            <option value="250">250</option>
+                        </select>
+                        <button class="pill" id="refreshLogs">🔄 Actualiser</button>
+                    </div>
+                </div>
+
+                <div style="margin-top: 12px; overflow: auto; max-height: 500px;">
+                    <table id="logsTable">
+                        <thead>
+                            <tr>
+                                <th data-key="time" class="sortable">Date/Heure ▲▼</th>
+                                <th data-key="src" class="sortable">IP Source</th>
+                                <th data-key="dst" class="sortable">IP Dest</th>
+                                <th data-key="port" class="sortable">Port</th>
+                                <th data-key="action" class="sortable">Action</th>
+                                <th data-key="sev" class="sortable">Sévérité</th>
+                                <th data-key="device" class="sortable">Device</th>
+                                <th data-key="type" class="sortable">Type</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logsBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="pagination" id="pagination"></div>
+            </section>
+
+            <!-- Log Details Modal (hidden by default) -->
+            <div id="logDetailsModal" class="modal" style="display: none;">
+                <div class="modal-content">
+                    <div class="table-header">
+                        <div>
+                            <div class="title">Détails du Log</div>
+                            <div class="subtitle" id="logDetailsTitle"></div>
+                        </div>
+                        <button class="pill" id="closeLogDetails">✕ Fermer</button>
+                    </div>
+                    
+                    <div id="logDetailsContent" style="margin-top: 20px;">
+                        <!-- Details will be loaded here -->
+                    </div>
+                    
+                    <div style="margin-top: 20px; display: flex; gap: 8px;">
+                        <button class="pill" id="createAlertFromLog">🚨 Créer Alerte</button>
+                        <button class="pill" id="blockIpFromLog">🚫 Bloquer IP</button>
+                        <button class="pill" id="exportLogDetails">📥 Exporter</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bulk Actions -->
+            <section class="card" style="margin-top: 16px;">
+                <div class="table-header">
+                    <div>
+                        <div class="title">Actions Groupées</div>
+                        <div class="subtitle">Actions sur plusieurs logs sélectionnés</div>
+                    </div>
+                    <div class="controls">
+                        <label style="display: flex; align-items: center; gap: 8px;">
+                            <input type="checkbox" id="selectAllLogs">
+                            <span class="small muted">Tout sélectionner</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div style="margin-top: 12px; display: flex; gap: 8px;">
+                    <button class="pill" id="bulkExport">📥 Exporter sélection</button>
+                    <button class="pill" id="bulkDelete">🗑️ Supprimer sélection</button>
+                    <button class="pill" id="bulkTag">🏷️ Ajouter un tag</button>
+                    <button class="pill" id="bulkAnalyze">🔍 Analyser en lot</button>
+                </div>
+
+                <div style="margin-top: 12px;" id="selectedCount">
+                    <span class="small muted">0 logs sélectionnés</span>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- JavaScript -->
+<script th:src="@{/js/main.js}"></script>
+<script th:src="@{/js/logs.js}"></script>
+
+</body>
+</html>

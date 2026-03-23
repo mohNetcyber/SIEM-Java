@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SIEM PRO — Appareils</title>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/devices.css}">
+    
+    <!-- Include fragment styles -->
+    <th:block th:replace="~{fragments/sidebar :: sidebar-styles}" />
+    <th:block th:replace="~{fragments/header :: header-styles}" />
+    <th:block th:replace="~{fragments/footer :: footer-styles}" />
+    
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+</head>
+<body data-theme="light">
+
+<div class="app">
+
+  <!-- SIDEBAR FRAGMENT -->
+  <th:block th:replace="~{fragments/sidebar :: sidebar('devices')}" />
+
+  <!-- MAIN -->
+  <div class="main main-wrapper">
+
+    <!-- HEADER FRAGMENT -->
+    <th:block th:replace="~{fragments/header :: header}" />
+
+    <!-- CONTENT -->
+    <main class="content">
+
+      <!-- KPI ROW -->
+      <section class="kpi-row" aria-label="Device Statistics">
+        <div class="card kpi">
+          <div class="label">Total Appareils</div>
+          <div class="value" th:text="${totalDevices}">0</div>
+          <div class="meta">Tous les appareils enregistrés</div>
+        </div>
+
+        <div class="card kpi">
+          <div class="label">En Ligne</div>
+          <div class="value value-online" th:text="${onlineDevices}">0</div>
+          <div class="meta">Actuellement actifs</div>
+        </div>
+
+        <div class="card kpi">
+          <div class="label">Hors Ligne</div>
+          <div class="value value-offline" th:text="${offlineDevices}">0</div>
+          <div class="meta">Appareils inactifs</div>
+        </div>
+
+        <div class="card kpi">
+          <div class="label">Score Santé</div>
+          <div class="value" th:text="${totalDevices > 0 ? (onlineDevices * 100 / totalDevices) + '%' : 'N/A'}">0%</div>
+          <div class="meta">Ratio en ligne</div>
+        </div>
+      </section>
+
+      <!-- FILTER & ACTIONS BAR -->
+      <section class="card section-spacing">
+        <div class="filter-section">
+          <div class="filter-bar">
+            <form th:action="@{/devices}" method="get" class="filter-form">
+              <input type="text" name="search" placeholder="Rechercher par nom ou IP..." th:value="${param.search}"/>
+              <select name="status">
+                <option value="">Tous les statuts</option>
+                <option value="Online" th:selected="${param.status != null and param.status[0] == 'Online'}">En ligne</option>
+                <option value="Offline" th:selected="${param.status != null and param.status[0] == 'Offline'}">Hors ligne</option>
+              </select>
+              <button type="submit" class="pill">Filtrer</button>
+              <a th:href="@{/devices}" class="pill">Réinitialiser</a>
+            </form>
+          </div>
+
+          <!-- Add device button - Admin only -->
+          <div sec:authorize="hasAuthority('ADMIN')">
+            <button class="pill btn-primary" id="addDeviceBtn">
+              + Ajouter un appareil
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DEVICES GRID -->
+      <section class="devices-grid" th:if="${devices != null and #lists.size(devices) > 0}">
+        <div class="device-card" th:each="device : ${devices}">
+          <div class="device-header">
+            <div>
+              <div class="device-name" th:text="${device.name ?: 'Inconnu'}">Device Name</div>
+              <div class="device-ip" th:text="${device.ip ?: 'N/A'}">192.168.1.1</div>
+            </div>
+            <span class="status-badge" 
+                  th:classappend="${device.status != null and device.status == 'Online' ? 'online' : 'offline'}" 
+                  th:text="${device.status ?: 'Inconnu'}">Online</span>
+          </div>
+
+          <div class="device-meta">
+            <div>
+              <span class="device-meta-label">📅 Dernière vue:</span>
+              <span th:text="${device.lastSeen != null ? #temporals.format(device.lastSeen, 'yyyy-MM-dd HH:mm') : 'Jamais'}">-</span>
+            </div>
+            <div>
+              <span class="device-meta-label">🔑 ID:</span>
+              <span th:text="${device.id}">-</span>
+            </div>
+          </div>
+
+          <!-- Device actions - Admin only -->
+          <div class="device-actions" sec:authorize="hasAuthority('ADMIN')">
+            <!-- Toggle Status Button -->
+            <form th:action="@{/devices/toggle-status/{id}(id=${device.id})}" method="post">
+              <button type="submit" class="pill" 
+                      th:classappend="${device.status == 'Online' ? 'btn-warning' : 'btn-success'}"
+                      th:text="${device.status == 'Online' ? '⏸ Hors ligne' : '▶ En ligne'}">
+                Toggle
+              </button>
+            </form>
+            
+            <!-- Edit Button -->
+            <button type="button" class="pill edit-btn" 
+                    th:attr="data-id=${device.id}, data-name=${device.name}, data-ip=${device.ip}, data-status=${device.status}">
+              ✏️ Modifier
+            </button>
+            
+            <!-- Delete Button -->
+            <form th:action="@{/devices/delete/{id}(id=${device.id})}" method="post" 
+                  onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet appareil?')">
+              <button type="submit" class="pill btn-danger">🗑️ Supprimer</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Empty state -->
+      <section class="card empty-state" th:if="${devices == null or #lists.size(devices) == 0}">
+        <div class="icon">🖧</div>
+        <div class="empty-state-title">Aucun Appareil Trouvé</div>
+        <div>Aucun appareil ne correspond à vos critères de recherche ou aucun appareil n'a encore été enregistré.</div>
+        <!-- Add First Device button - Admin only -->
+        <button class="pill btn-primary empty-state-btn" id="addFirstDeviceBtn" sec:authorize="hasAuthority('ADMIN')">
+          + Ajouter le premier appareil
+        </button>
+      </section>
+
+      <!-- DEVICES TABLE VIEW -->
+      <section class="card table-section" th:if="${devices != null and #lists.size(devices) > 0}">
+        <div class="title">Inventaire des Appareils</div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nom</th>
+                <th>Adresse IP</th>
+                <th>Statut</th>
+                <th>Dernière Vue</th>
+                <th sec:authorize="hasAuthority('ADMIN')">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="device : ${devices}">
+                <td th:text="${device.id}">1</td>
+                <td th:text="${device.name}">Device</td>
+                <td class="device-ip" th:text="${device.ip}">192.168.1.1</td>
+                <td>
+                  <span class="status-badge" 
+                        th:classappend="${device.status == 'Online' ? 'online' : 'offline'}" 
+                        th:text="${device.status}">Online</span>
+                </td>
+                <td th:text="${device.lastSeen != null ? #temporals.format(device.lastSeen, 'yyyy-MM-dd HH:mm:ss') : 'Jamais'}">-</td>
+                <td sec:authorize="hasAuthority('ADMIN')">
+                  <div class="table-actions">
+                    <form th:action="@{/devices/toggle-status/{id}(id=${device.id})}" method="post">
+                      <button type="submit" class="pill"
+                              th:classappend="${device.status == 'Online' ? 'btn-warning' : 'btn-success'}"
+                              th:text="${device.status == 'Online' ? 'Hors ligne' : 'En ligne'}">
+                        Toggle
+                      </button>
+                    </form>
+                    <button type="button" class="pill edit-btn"
+                            th:attr="data-id=${device.id}, data-name=${device.name}, data-ip=${device.ip}, data-status=${device.status}">
+                      Modifier
+                    </button>
+                    <form th:action="@{/devices/delete/{id}(id=${device.id})}" method="post" onsubmit="return confirm('Supprimer cet appareil?')">
+                      <button type="submit" class="pill btn-danger">Supprimer</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ADD DEVICE MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-title">Ajouter un Nouvel Appareil</div>
+    <form th:action="@{/devices/add}" method="post">
+      <div class="form-group">
+        <label for="addName">Nom de l'appareil</label>
+        <input type="text" id="addName" name="name" required placeholder="ex: Serveur Web 01" />
+      </div>
+      <div class="form-group">
+        <label for="addIp">Adresse IP</label>
+        <input type="text" id="addIp" name="ip" required placeholder="ex: 192.168.1.100" />
+      </div>
+      <div class="form-group">
+        <label for="addStatus">Statut</label>
+        <select id="addStatus" name="status">
+          <option value="Online">En ligne</option>
+          <option value="Offline" selected>Hors ligne</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="pill" id="closeAddModal">Annuler</button>
+        <button type="submit" class="pill btn-primary">Ajouter l'appareil</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- EDIT DEVICE MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-title">Modifier l'Appareil</div>
+    <form id="editForm" method="post">
+      <div class="form-group">
+        <label for="editName">Nom de l'appareil</label>
+        <input type="text" id="editName" name="name" required />
+      </div>
+      <div class="form-group">
+        <label for="editIp">Adresse IP</label>
+        <input type="text" id="editIp" name="ip" required />
+      </div>
+      <div class="form-group">
+        <label for="editStatus">Statut</label>
+        <select id="editStatus" name="status">
+          <option value="Online">En ligne</option>
+          <option value="Offline">Hors ligne</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="pill" id="closeEditModal">Annuler</button>
+        <button type="submit" class="pill btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script th:src="@{/js/devices.js}"></script>
+
+</body>
+</html>

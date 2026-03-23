@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SIEM PRO — Paramètres</title>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/settings.css}">
+    
+    <!-- Include fragment styles -->
+    <th:block th:replace="~{fragments/sidebar :: sidebar-styles}" />
+    <th:block th:replace="~{fragments/header :: header-styles}" />
+    <th:block th:replace="~{fragments/footer :: footer-styles}" />
+    
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔒</text></svg>">
+</head>
+<body data-theme="light">
+
+<div class="app">
+    <!-- SIDEBAR FRAGMENT -->
+    <th:block th:replace="~{fragments/sidebar :: sidebar('settings')}" />
+
+    <!-- MAIN -->
+    <div class="main">
+        <!-- HEADER FRAGMENT -->
+        <th:block th:replace="~{fragments/header :: header}" />
+
+        <main class="content">
+            <!-- Alert Messages -->
+            <div th:if="${success}" class="alert alert-success">
+                <span>✅</span>
+                <span th:text="${success}">Message de succès</span>
+            </div>
+            <div th:if="${error}" class="alert alert-error">
+                <span>❌</span>
+                <span th:text="${error}">Message d'erreur</span>
+            </div>
+            <div th:if="${info}" class="alert alert-info">
+                <span>ℹ️</span>
+                <span th:text="${info}">Message d'information</span>
+            </div>
+
+            <div class="settings-container">
+                <!-- User Profile Section -->
+                <section class="settings-section">
+                    <div class="section-header">
+                        <div class="section-icon">👤</div>
+                        <div>
+                            <h2 class="section-title">Paramètres du Profil Utilisateur</h2>
+                            <p class="section-subtitle">Gérez vos informations de compte et de sécurité</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <div class="profile-info">
+                            <div class="avatar">
+                                <span th:text="${#strings.toUpperCase(#strings.substring(username, 0, 1))}">U</span>
+                            </div>
+                            <div class="profile-details">
+                                <h3 th:text="${username}">Nom d'utilisateur</h3>
+                                <span class="role-tag" th:text="${userRole}" 
+                                      th:classappend="${userRole=='ADMIN' ? ' role-admin' : (userRole=='ANALYST' ? ' role-analyst' : ' role-user')}">Rôle</span>
+                            </div>
+                        </div>
+
+                        <form th:action="@{/settings/profile/update}" method="post" class="profile-form">
+                            <div class="form-group">
+                                <label for="currentUsername">Nom d'utilisateur</label>
+                                <input type="text" id="currentUsername" th:value="${username}" disabled class="input-disabled">
+                                <small class="form-hint">Le nom d'utilisateur ne peut pas être changé</small>
+                            </div>
+
+                            <div class="form-divider">
+                                <span>Changer le Mot de Passe</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="newPassword">Nouveau Mot de Passe</label>
+                                <input type="password" id="newPassword" name="newPassword" placeholder="Entrer le nouveau mot de passe">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="confirmPassword">Confirmer le Mot de Passe</label>
+                                <input type="password" id="confirmPassword" name="confirmPassword" placeholder="Confirmer le nouveau mot de passe">
+                            </div>
+
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary">
+                                    <span>💾</span> Enregistrer les Modifications
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- User Management Section (Admin Only) -->
+                <section class="settings-section" th:if="${userRole == 'ADMIN'}">
+                    <div class="section-header">
+                        <div class="section-icon">👥</div>
+                        <div>
+                            <h2 class="section-title">Gestion des Utilisateurs</h2>
+                            <p class="section-subtitle">Créer, modifier et gérer les comptes utilisateurs</p>
+                        </div>
+                    </div>
+
+                    <!-- Create New User -->
+                    <div class="settings-card">
+                        <h3 class="card-title">
+                            <span>➕</span> Créer un Nouvel Utilisateur
+                        </h3>
+                        
+                        <form th:action="@{/settings/users/create}" method="post" class="user-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="newUsername">Nom d'utilisateur</label>
+                                    <input type="text" id="newUsername" name="username" placeholder="Entrer le nom d'utilisateur" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="newUserPassword">Mot de Passe</label>
+                                    <input type="password" id="newUserPassword" name="password" placeholder="Entrer le mot de passe" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="newUserRole">Rôle</label>
+                                    <select id="newUserRole" name="roles" required>
+                                        <option value="USER">USER</option>
+                                        <option value="ANALYST">ANALYST</option>
+                                        <option value="ADMIN">ADMIN</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-success">
+                                    <span>➕</span> Créer l'Utilisateur
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- User List -->
+                    <div class="settings-card">
+                        <h3 class="card-title">
+                            <span>📋</span> Liste des Utilisateurs
+                        </h3>
+
+                        <div class="users-table-wrap">
+                            <table class="users-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nom d'utilisateur</th>
+                                        <th>Rôle</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="user : ${users}">
+                                        <td th:text="${user.id}">1</td>
+                                        <td>
+                                            <div class="user-cell">
+                                                <div class="user-avatar-sm">
+                                                    <span th:text="${#strings.toUpperCase(#strings.substring(user.username, 0, 1))}">U</span>
+                                                </div>
+                                                <span th:text="${user.username}">username</span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="role-tag" th:text="${user.roles}"
+                                                  th:classappend="${user.roles=='ADMIN' ? ' role-admin' : (user.roles=='ANALYST' ? ' role-analyst' : ' role-user')}">Rôle</span>
+                                        </td>
+                                        <td>
+                                            <div class="action-buttons">
+                                                <!-- Edit Button -->
+                                                <button type="button" class="btn btn-sm btn-edit" 
+                                                        th:data-id="${user.id}"
+                                                        th:data-username="${user.username}"
+                                                        th:data-roles="${user.roles}"
+                                                        onclick="openEditModal(this.dataset.id, this.dataset.username, this.dataset.roles)">
+                                                    ✏️ Modifier
+                                                </button>
+                                                
+                                                <!-- Delete Button - shown for all users except current user -->
+                                                <form th:action="@{/settings/users/delete/{id}(id=${user.id})}" method="post" style="display:inline;">
+                                                    <button type="submit" class="btn btn-sm btn-delete"
+                                                            th:if="${user.username != username}"
+                                                            onclick="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?');">
+                                                        🗑️ Supprimer
+                                                    </button>
+                                                    <span th:if="${user.username == username}" class="current-user-badge">
+                                                        (Vous)
+                                                    </span>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${users == null or #lists.isEmpty(users)}">
+                                        <td colspan="4" style="text-align:center;color:var(--muted);padding:20px;">
+                                            Aucun utilisateur trouvé.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div id="editModal" class="modal" style="display:none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>✏️ Modifier l'Utilisateur</h3>
+            <button type="button" class="modal-close" onclick="closeEditModal()">×</button>
+        </div>
+        <form id="editUserForm" method="post" class="user-form">
+            <div class="form-group">
+                <label for="editUsername">Nom d'utilisateur</label>
+                <input type="text" id="editUsername" name="username" required>
+            </div>
+            <div class="form-group">
+                <label for="editPassword">Nouveau mot de passe (laisser vide pour garder l'actuel)</label>
+                <input type="password" id="editPassword" name="password" placeholder="Entrer le nouveau mot de passe">
+            </div>
+            <div class="form-group">
+                <label for="editRole">Rôle</label>
+                <select id="editRole" name="roles" required>
+                    <option value="USER">USER</option>
+                    <option value="ANALYST">ANALYST</option>
+                    <option value="ADMIN">ADMIN</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Annuler</button>
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script th:src="@{/js/settings.js}"></script>
+<script>
+    // Password validation for profile form
+    document.addEventListener('DOMContentLoaded', function() {
+        const profileForm = document.querySelector('.profile-form');
+        if (profileForm) {
+            profileForm.addEventListener('submit', function(e) {
+                const newPass = document.getElementById('newPassword').value;
+                const confirmPass = document.getElementById('confirmPassword').value;
+                
+                if (newPass && newPass !== confirmPass) {
+                    e.preventDefault();
+                    alert('Les mots de passe ne correspondent pas!');
+                }
+            });
+        }
+    });
+</script>
+
+</body>
+</html>

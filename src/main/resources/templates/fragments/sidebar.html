@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+</head>
+<body>
+
+<!-- SIDEBAR FRAGMENT -->
+<aside th:fragment="sidebar(activePage)" class="sidebar" id="sidebar">
+  <div class="brand-lg">
+    <img th:src="@{/img/logo.png}" alt="SIEM PRO Logo" onerror="this.style.display='none'">
+    <div>
+      <div style="font-size:15px;font-weight:700">SIEM PRO</div>
+      <div class="small muted">Enterprise Edition</div>
+    </div>
+  </div>
+
+  <nav class="nav" aria-label="Main Navigation">
+    <a class="nav-item" th:href="@{/dashboard}" th:classappend="${activePage == 'dashboard'} ? ' active' : ''">
+      <span class="icon">🏠</span> <span class="label">Dashboard</span>
+    </a>
+
+    <a class="nav-item" th:if="${userRole == 'ADMIN' or userRole == 'ANALYST'}" th:href="@{/alerts}" th:classappend="${activePage == 'alerts'} ? ' active' : ''">
+      <span class="icon">🚨</span> <span class="label">Alertes</span>
+    </a>
+    
+    <a class="nav-item" th:if="${userRole == 'ADMIN' or userRole == 'ANALYST'}" th:href="@{/logs}" th:classappend="${activePage == 'logs'} ? ' active' : ''">
+      <span class="icon">📜</span> <span class="label">Logs</span>
+    </a>
+
+    <a class="nav-item" th:href="@{/devices}" th:classappend="${activePage == 'devices'} ? ' active' : ''">
+      <span class="icon">🖧</span> <span class="label">Devices</span>
+    </a>
+
+    <!--a class="nav-item" th:if="${userRole == 'ADMIN'}" th:href="@{/reports}" th:classappend="${activePage == 'reports'} ? ' active' : ''"> <span class="icon">📊</span> <span class="label">Rapports</span></a-->
+    
+    <a class="nav-item" th:href="@{/settings}" th:classappend="${activePage == 'settings'} ? ' active' : ''">
+      <span class="icon">⚙️</span> <span class="label">Paramètres</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="toggleSidebar" class="pill clickable" aria-label="Toggle sidebar">⇆</button>
+      <div class="small muted">Compact</div>
+    </div>
+    <div class="theme-toggle" id="themeToggle" role="button" tabindex="0" aria-label="Toggle theme">
+      <span class="theme-icon">🌙</span>
+      <span class="theme-label">Dark Mode</span>
+    </div>
+  </div>
+</aside>
+
+<!-- SIDEBAR STYLES -->
+<style th:fragment="sidebar-styles">
+  .sidebar {
+    width: 240px;
+    min-height: 100vh;
+    background: var(--card, #1e293b);
+    border-right: 1px solid var(--border, rgba(255,255,255,0.1));
+    display: flex;
+    flex-direction: column;
+    transition: width 0.3s ease;
+  }
+  .sidebar.collapsed {
+    width: 70px;
+  }
+  .sidebar.collapsed .label,
+  .sidebar.collapsed .brand-lg > div,
+  .sidebar.collapsed .theme-label,
+  .sidebar.collapsed .sidebar-footer .small {
+    display: none;
+  }
+  .brand-lg {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 16px;
+    border-bottom: 1px solid var(--border, rgba(255,255,255,0.1));
+  }
+  .brand-lg img {
+    width: 36px;
+    height: 36px;
+  }
+  .nav {
+    flex: 1;
+    padding: 16px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    color: var(--muted, #94a3b8);
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+  .nav-item:hover {
+    background: rgba(59, 130, 246, 0.1);
+    color: var(--text, #e2e8f0);
+  }
+  .nav-item.active {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: white;
+    font-weight: 600;
+  }
+  .nav-item .icon {
+    font-size: 18px;
+    width: 24px;
+    text-align: center;
+  }
+  .sidebar-footer {
+    padding: 16px;
+    border-top: 1px solid var(--border, rgba(255,255,255,0.1));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .theme-toggle:hover {
+    background: rgba(255,255,255,0.1);
+  }
+  .small {
+    font-size: 12px;
+  }
+  .muted {
+    color: var(--muted, #94a3b8);
+  }
+  .clickable {
+    cursor: pointer;
+  }
+</style>
+
+<!-- SIDEBAR SCRIPT -->
+<script th:fragment="sidebar-script">
+  // Sidebar toggle
+  const toggleSidebar = document.getElementById('toggleSidebar');
+  const sidebar = document.getElementById('sidebar');
+  
+  if (toggleSidebar && sidebar) {
+    toggleSidebar.addEventListener('click', () => {
+      sidebar.classList.toggle('collapsed');
+      localStorage.setItem('sidebarCollapsed', sidebar.classList.contains('collapsed'));
+    });
+    
+    // Restore state
+    if (localStorage.getItem('sidebarCollapsed') === 'true') {
+      sidebar.classList.add('collapsed');
+    }
+  }
+  
+  // Theme toggle
+  const themeToggle = document.getElementById('themeToggle');
+  const body = document.body;
+  
+  if (themeToggle) {
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    body.setAttribute('data-theme', savedTheme);
+    updateThemeIcon(savedTheme);
+    
+    themeToggle.addEventListener('click', () => {
+      const currentTheme = body.getAttribute('data-theme');
+      const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+      body.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+      updateThemeIcon(newTheme);
+    });
+  }
+  
+  function updateThemeIcon(theme) {
+    const icon = document.querySelector('.theme-icon');
+    const label = document.querySelector('.theme-label');
+    if (icon && label) {
+      if (theme === 'dark') {
+        icon.textContent = '☀️';
+        label.textContent = 'Light Mode';
+      } else {
+        icon.textContent = '🌙';
+        label.textContent = 'Dark Mode';
+      }
+    }
+  }
+</script>
+
+</body>
+</html>
